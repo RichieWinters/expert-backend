@@ -17,8 +17,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.client.user;
   }
 
-  get match() {
-    return this.client.match;
+  get emailOtp() {
+    return this.client.emailOtp;
   }
 
   get bet() {
@@ -26,7 +26,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   get $transaction() {
-    return this.client.$transaction.bind(this.client) as PrismaClient['$transaction'];
+    return this.client.$transaction.bind(
+      this.client,
+    ) as PrismaClient['$transaction'];
   }
 
   async onModuleInit() {

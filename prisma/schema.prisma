@@ -7,18 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Status {
-  PENDING
-  IN_PROGRESS
-  COMPLETED
+enum BetResult {
+  ACTIVE
+  WIN
+  LOSS
   CANCELLED
-  DELETED
-}
-
-enum SportType {
-  DOTA2
-  COUNTER_STRIKE
-  FORTNITE
 }
 
 enum Role {
@@ -26,11 +19,20 @@ enum Role {
   USER
 }
 
+model EmailOtp {
+  id        Int      @id @default(autoincrement())
+  email     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
 model User {
   id       Int     @id @default(autoincrement())
   name     String
   email    String  @unique
-  password String
   role     Role    @default(USER)
   isBanned Boolean @default(false)
   balance  Float   @default(1000.00)
@@ -43,40 +45,29 @@ model User {
   updatedAt DateTime @updatedAt
 }
 
-model Match {
-  id        Int       @id @default(autoincrement())
-  date      DateTime
-  sportType SportType
-  status    Status    @default(PENDING)
-  teamA     String
-  teamB     String
-  winner    String?
-  bets      Bet[]
+model Bet {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id])
+  pandaMatchId Int
+  amount       Float
+  team         String
+  result       BetResult @default(ACTIVE)
+  payout       Float     @default(0)
+  multiplier   Float     @default(1.9)
 
-  pandaMatchId  Int?    @unique
+  // Snapshot at book time 
+  teamA         String
+  teamB         String
   teamAImage    String?
   teamBImage    String?
-  leagueName    String?
-  serieFullName String?
+  videogameName String
+  leagueName    String
+  scheduledAt   DateTime
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-model Bet {
-  id         Int      @id @default(autoincrement())
-  userId     Int
-  user       User     @relation(fields: [userId], references: [id])
-  matchId    Int
-  match      Match    @relation(fields: [matchId], references: [id])
-  amount     Float
-  team       String
-  result     String?  @default("PENDING")
-  payout     Float?   @default(0)
-  multiplier Float    @default(1.9)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
 
   @@index([userId])
-  @@index([matchId])
+  @@index([pandaMatchId])
 }
