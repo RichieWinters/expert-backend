@@ -1,0 +1,110 @@
+import { randomInt } from 'crypto';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
+import { RequestOtpDto } from './dto/request-otp.dto';
+import { VerifyOtpDto } from './dto/verify-otp.dto';
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private prisma: PrismaService,
+    private jwtService: JwtService,
+    private emailService: EmailService,
+  ) {}
+
+  async requestOtp({ email }: RequestOtpDto) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const code = this.generateCode();
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+    await this.prisma.emailOtp.deleteMany({
+      where: { email: normalizedEmail },
+    });
+
+    await this.prisma.emailOtp.create({
+      data: { email: normalizedEmail, code, expiresAt },
+    });
+
+    await this.emailService.sendLoginCode(normalizedEmail, code);
+
+    return { message: 'If this email is valid, a code has been sent.' };
+  }
+
+  async verifyOtp({ email, code }: VerifyOtpDto) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const otp = await this.prisma.emailOtp.findFirst({
+      where: { email: normalizedEmail },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otp || otp.code !== code) {
+      throw new UnauthorizedException('Invalid or expired code');
+    }
+
+    if (otp.expiresAt < new Date()) {
+      await this.prisma.emailOtp.delete({ where: { id: otp.id } });
+      throw new UnauthorizedException('Invalid or expired code');
+    }
+
+    await this.prisma.emailOtp.deleteMany({
+      where: { email: normalizedEmail },
+    });
+
+    let isNewUser = false;
+    let user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      isNewUser = true;
+      user = await this.prisma.user.create({
+        data: { email: normalizedEmail },
+      });
+    }
+
+    if (user.isBanned) {
+      throw new UnauthorizedException('Account is banned');
+    }
+
+    const token = this.generateToken(user.id, user.email, user.role);
+
+    return {
+      isNewUser,
+      onboardingCompleted: user.onboardingCompleted,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+      token,
+    };
+  }
+
+  private generateCode(): string {
+    return String(randomInt(100000, 1000000));
+  }
+
+  private generateToken(userId: number, email: string, role: string) {
+    return this.jwtService.sign({ sub: userId, email, role });
+  }
+
+  async validateUser(userId: number) {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isBanned: true,
+        balance: true,
+      },
+    });
+  }
+}
