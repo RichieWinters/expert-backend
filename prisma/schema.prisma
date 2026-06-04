@@ -31,7 +31,7 @@ model EmailOtp {
 
 model User {
   id       Int     @id @default(autoincrement())
-  name     String
+  name     String?
   email    String  @unique
   role     Role    @default(USER)
   isBanned Boolean @default(false)

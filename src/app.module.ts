@@ -6,6 +6,7 @@ import { MatchesModule } from './matches/matches.module';
 import { PandaScoreModule } from './panda-score/panda-score.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { UserModule } from './user/user.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { AppService } from './app.service';
     PrismaModule,
     PandaScoreModule,
     MatchesModule,
+    UserModule,
   ],
   controllers: [AppController],
   providers: [AppService],

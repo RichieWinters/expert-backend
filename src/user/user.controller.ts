@@ -1,0 +1,174 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  UseGuards,
+  Patch,
+  Param,
+  Request,
+  HttpCode,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
+import { UserService } from './user.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { ReplenishDto } from './dto/replenish.dto';
+import { OnboardingDto } from './dto/onboarding.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+
+@ApiTags('users')
+@Controller('users')
+export class UserController {
+  constructor(private userService: UserService) {}
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns profile with balance and avatar',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMe(@Request() req: { user: { id: number } }) {
+    return this.userService.getMyProfile(req.user.id);
+  }
+
+  @Get('leaderboard')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get top users ranked by balance' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Max users to return (default 10, max 100)',
+    example: 10,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns users sorted by balance descending',
+  })
+  async getLeaderboard(@Query('limit') limit?: string) {
+    const parsed = limit ? Math.min(parseInt(limit, 10) || 50, 100) : 50;
+    return this.userService.getLeaderboard(parsed);
+  }
+
+  @Post('replenish')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Add funds to current user balance' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns updated user with new balance',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async replenish(
+    @Request() req: { user: { id: number } },
+    @Body() replenishDto: ReplenishDto,
+  ) {
+    return this.userService.replenish(req.user.id, replenishDto.amount);
+  }
+
+  @Patch('me/onboarding')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Complete onboarding — sets display name and marks onboarding done',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Onboarding complete, returns updated profile',
+  })
+  async completeOnboarding(
+    @Request() req: { user: { id: number } },
+    @Body() onboardingDto: OnboardingDto,
+  ) {
+    return this.userService.completeOnboarding(req.user.id, onboardingDto.name);
+  }
+
+  @Post('me/avatar')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({ summary: 'Upload avatar image (uploaded to Cloudinary)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Avatar uploaded, returns updated profile',
+  })
+  async uploadAvatar(
+    @Request() req: { user: { id: number } },
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.userService.uploadAvatar(
+      req.user.id,
+      file.buffer,
+      file.mimetype,
+    );
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '[Admin] Get all users' })
+  @ApiResponse({ status: 200, description: 'Returns all users' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin only' })
+  async getAllUsers() {
+    return this.userService.findAll();
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '[Admin] Create a new user' })
+  @ApiResponse({ status: 201, description: 'User created successfully' })
+  async createUser(@Body() createUserDto: CreateUserDto) {
+    return this.userService.create(createUserDto);
+  }
+
+  @Patch(':id/ban')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @ApiOperation({ summary: '[Admin] Ban a user' })
+  async banUser(@Param('id') id: string) {
+    return this.userService.banUser(+id);
+  }
+
+  @Patch(':id/unban')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @ApiOperation({ summary: '[Admin] Unban a user' })
+  async unbanUser(@Param('id') id: string) {
+    return this.userService.unbanUser(+id);
+  }
+}
