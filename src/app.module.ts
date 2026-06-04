@@ -9,6 +9,7 @@ import { AppService } from './app.service';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { BetModule } from './bet/bet.module';
+import { SettlementModule } from './settlement/settlement.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { BetModule } from './bet/bet.module';
     MatchesModule,
     BetModule,
     UserModule,
+    SettlementModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -10,7 +10,7 @@ datasource db {
 enum BetResult {
   ACTIVE
   WIN
-  LOSS
+  LOSE
   CANCELLED
 }
 
