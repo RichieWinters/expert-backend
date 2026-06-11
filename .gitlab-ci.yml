@@ -43,6 +43,7 @@ build:
     - npx prisma generate
   script:
     - npx nest build
+    - test -f dist/src/main.js
     - npm prune --omit=dev
   artifacts:
     paths:
@@ -87,6 +88,7 @@ deploy:
       cd ~/backend
       set -a && source .env && set +a
       node_modules/.bin/prisma migrate deploy
-      echo "dist/main.js exists: $(test -f dist/main.js && echo YES || echo NO)"
+      echo "dist/src/main.js exists: $(test -f dist/src/main.js && echo YES || echo NO)"
+      test -f dist/src/main.js
       pm2 reload ecosystem.config.cjs --update-env || pm2 start ecosystem.config.cjs
       ENDSSH
