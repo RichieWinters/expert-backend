@@ -57,7 +57,7 @@ export class EmailService {
 
     if (error) {
       this.logger.error(`Resend failed for ${email}: ${error.message}`);
-      throw error;
+      throw new Error(error.message);
     }
   }
 }
