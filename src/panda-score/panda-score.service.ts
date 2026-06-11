@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { VideogameSlug } from './videogame.constants';
-import { PandaRawIncident, PandaRawMatch } from './panda-score.types';
+import { PandaRawMatch } from './panda-score.types';
 
 type MatchListKind = 'upcoming' | 'running' | 'past';
 
@@ -75,19 +75,7 @@ export class PandaScoreService {
     return this.listMatches('running', videogameSlug, perPage);
   }
 
-  getFinishedMatches(videogameSlug: VideogameSlug, perPage = 50) {
-    return this.listMatches('past', videogameSlug, perPage, {
-      'filter[status]': 'finished',
-    });
-  }
-
   getMatch(pandaMatchId: number) {
     return this.fetch<PandaRawMatch>(`/matches/${pandaMatchId}`);
-  }
-
-  getIncidents(since: Date) {
-    return this.fetch<PandaRawIncident[]>('/incidents', {
-      since: since.toISOString(),
-    });
   }
 }

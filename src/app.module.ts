@@ -1,6 +1,6 @@
-import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module';
 import { MatchesModule } from './matches/matches.module';
 import { PandaScoreModule } from './panda-score/panda-score.module';
@@ -14,6 +14,7 @@ import { SettlementModule } from './settlement/settlement.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ name: 'short', ttl: 60_000, limit: 5 }]),
     PrismaModule,
     AuthModule,
     PandaScoreModule,

@@ -15,7 +15,11 @@ async function bootstrap() {
     }),
   );
 
-  app.enableCors();
+  const frontendUrl = process.env.FRONTEND_URL;
+  app.enableCors({
+    origin: frontendUrl ?? false,
+    credentials: true,
+  });
 
   const config = new DocumentBuilder()
     .setTitle('Expert API')

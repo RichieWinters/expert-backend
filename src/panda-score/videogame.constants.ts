@@ -4,20 +4,11 @@ export const PANDA_VIDEOGAMES = [
   { slug: 'dota-2', apiGame: 'dota2' },
   { slug: 'ow', apiGame: 'ow' },
   { slug: 'pubg', apiGame: 'pubg' },
-  { slug: 'rl', apiGame: 'rl' },
   { slug: 'cod-mw', apiGame: 'codmw' },
   { slug: 'r6-siege', apiGame: 'r6siege' },
-  { slug: 'fifa', apiGame: 'fifa' },
   { slug: 'valorant', apiGame: 'valorant' },
-  { slug: 'kog', apiGame: 'kog' },
-  { slug: 'lol-wild-rift', apiGame: 'lol-wild-rift' },
   { slug: 'starcraft-2', apiGame: 'starcraft-2' },
-  { slug: 'starcraft-brood-war', apiGame: 'starcraft-brood-war' },
   { slug: 'mlbb', apiGame: 'mlbb' },
-  { slug: 'e-soccer', apiGame: 'e-soccer' },
-  { slug: 'e-basketball', apiGame: 'e-basketball' },
-  { slug: 'e-cricket', apiGame: 'e-cricket' },
-  { slug: 'e-hockey', apiGame: 'e-hockey' },
 ] as const;
 
 export const VIDEOGAME_SLUGS = PANDA_VIDEOGAMES.map((g) => g.slug);

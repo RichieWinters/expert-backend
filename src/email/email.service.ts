@@ -19,12 +19,40 @@ export class EmailService {
       return;
     }
 
-    const from = process.env.RESEND_FROM ?? 'Expert <onboarding@resend.dev>';
+    const from =
+      process.env.RESEND_FROM ?? 'Expert <no-reply@vadzim.edu.andarrr.co.uk>';
+    const html = `
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
+        style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+        <tr>
+          <td align="center" style="padding: 40px 24px;">
+            <p style="margin: 0 0 24px; font-size: 16px; line-height: 1.5; color: #1a1a1a;">
+              Your code is
+            </p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 24px;">
+              <tr>
+                <td align="center"
+                  style="border: 2px solid #d4d4d4; border-radius: 8px; padding: 20px 36px; background-color: #fafafa;">
+                  <span
+                    style="font-size: 32px; font-weight: 700; letter-spacing: 8px; font-family: Monaco, 'Courier New', monospace; color: #111111;">
+                    ${code}
+                  </span>
+                </td>
+              </tr>
+            </table>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #666666;">
+              It expires in 10 minutes.
+            </p>
+          </td>
+        </tr>
+      </table>
+    `.trim();
+
     const { error } = await this.resend.emails.send({
       from,
       to: email,
       subject: 'Your Expert login code',
-      html: `<p>Your code is <strong>${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
+      html,
     });
 
     if (error) {

@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AppMatchDto, mapPandaMatches, toAppMatchDto } from '../panda-score/panda-match.mapper';
+import {
+  AppMatchDto,
+  mapPandaMatches,
+  toAppMatchDto,
+} from '../panda-score/panda-match.mapper';
 import { PandaScoreService } from '../panda-score/panda-score.service';
 import {
   isVideogameSlug,
@@ -31,10 +35,7 @@ export class MatchesService {
     return videogame;
   }
 
-  private filterBettable(
-    matches: AppMatchDto[],
-    includeNonBettable?: boolean,
-  ) {
+  private filterBettable(matches: AppMatchDto[], includeNonBettable?: boolean) {
     if (includeNonBettable) return matches;
     return matches.filter((m) => m.bettable);
   }

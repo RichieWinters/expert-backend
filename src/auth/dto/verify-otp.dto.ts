@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Length } from 'class-validator';
+import { IsEmail, IsString, Length, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class VerifyOtpDto {
@@ -6,8 +6,9 @@ export class VerifyOtpDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: '482913', description: '6-digit code from email' })
+  @ApiProperty({ example: '4829', description: '4-digit code from email' })
   @IsString()
-  @Length(6, 6)
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
   code: string;
 }

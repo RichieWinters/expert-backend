@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookBetDto } from './dto/book-bet.dto';
@@ -18,7 +19,6 @@ export class BetService {
 
   async findAll() {
     const bets = await this.prisma.bet.findMany({
-      include: { user: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     });
     return bets.map(toBetHistoryItem);
@@ -55,18 +55,23 @@ export class BetService {
       );
     }
 
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new BadRequestException('User not found');
-
-    if (user.balance < dto.amount) {
-      throw new BadRequestException('Insufficient balance');
-    }
-
     return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { balance: user.balance - dto.amount },
-      });
+      let updatedUser: { id: number } | null = null;
+      try {
+        updatedUser = await tx.user.update({
+          where: { id: userId, balance: { gte: dto.amount } },
+          data: { balance: { decrement: dto.amount } },
+          select: { id: true },
+        });
+      } catch {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { id: true },
+        });
+        if (!user) throw new BadRequestException('User not found');
+        throw new BadRequestException('Insufficient balance');
+      }
+      if (!updatedUser) throw new InternalServerErrorException();
 
       const bet = await tx.bet.create({
         data: {
@@ -92,7 +97,6 @@ export class BetService {
     return this.prisma.$transaction(async (tx) => {
       const bets = await tx.bet.findMany({
         where: { pandaMatchId, result: 'ACTIVE' },
-        include: { user: true },
       });
 
       for (const bet of bets) {

@@ -87,7 +87,7 @@ export class AuthService {
   }
 
   private generateCode(): string {
-    return String(randomInt(100000, 1000000));
+    return String(randomInt(1000, 10000));
   }
 
   private generateToken(userId: number, email: string, role: string) {

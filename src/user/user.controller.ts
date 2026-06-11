@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -107,7 +108,24 @@ export class UserController {
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+        if (allowed.includes(file.mimetype)) {
+          cb(null, true);
+        } else {
+          cb(
+            new BadRequestException(
+              'Only JPEG, PNG, and WebP images are accepted',
+            ),
+            false,
+          );
+        }
+      },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -120,10 +138,14 @@ export class UserController {
     status: 200,
     description: 'Avatar uploaded, returns updated profile',
   })
+  @ApiResponse({ status: 400, description: 'Missing or invalid file' })
   async uploadAvatar(
     @Request() req: { user: { id: number } },
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: Express.Multer.File | undefined,
   ) {
+    if (!file) {
+      throw new BadRequestException('No file provided');
+    }
     return this.userService.uploadAvatar(
       req.user.id,
       file.buffer,

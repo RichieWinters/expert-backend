@@ -1,4 +1,8 @@
-import { isBettablePandaStatus, PandaMatchStatus } from './panda-status.mapper';
+import {
+  isBettablePandaStatus,
+  isPandaMatchStatus,
+  PandaMatchStatus,
+} from './panda-status.mapper';
 import { PandaRawMatch } from './panda-score.types';
 import { pandaVideogameSlug } from './videogame.mapper';
 import { VideogameSlug } from './videogame.constants';
@@ -35,7 +39,8 @@ export function toAppMatchDto(match: PandaRawMatch): AppMatchDto | null {
   const teamB = teamFromOpponents(match, 1);
   if (!teamA || !teamB) return null;
 
-  const status = match.status as PandaMatchStatus;
+  if (!isPandaMatchStatus(match.status)) return null;
+  const status: PandaMatchStatus = match.status;
 
   return {
     pandaMatchId: match.id,
@@ -53,7 +58,5 @@ export function toAppMatchDto(match: PandaRawMatch): AppMatchDto | null {
 }
 
 export function mapPandaMatches(matches: PandaRawMatch[]): AppMatchDto[] {
-  return matches
-    .map(toAppMatchDto)
-    .filter((m): m is AppMatchDto => m !== null);
+  return matches.map(toAppMatchDto).filter((m): m is AppMatchDto => m !== null);
 }
