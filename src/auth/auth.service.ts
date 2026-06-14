@@ -1,4 +1,4 @@
-import { randomInt } from 'crypto';
+import { randomInt, createHash } from 'crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,6 +19,7 @@ export class AuthService {
   async requestOtp({ email }: RequestOtpDto) {
     const normalizedEmail = email.trim().toLowerCase();
     const code = this.generateCode();
+    const codeHash = this.hashCode(code);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
     await this.prisma.emailOtp.deleteMany({
@@ -26,7 +27,7 @@ export class AuthService {
     });
 
     await this.prisma.emailOtp.create({
-      data: { email: normalizedEmail, code, expiresAt },
+      data: { email: normalizedEmail, codeHash, expiresAt },
     });
 
     await this.emailService.sendLoginCode(normalizedEmail, code);
@@ -42,7 +43,7 @@ export class AuthService {
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!otp || otp.code !== code) {
+    if (!otp || otp.codeHash !== this.hashCode(code)) {
       throw new UnauthorizedException('Invalid or expired code');
     }
 
@@ -88,6 +89,10 @@ export class AuthService {
 
   private generateCode(): string {
     return String(randomInt(1000, 10000));
+  }
+
+  private hashCode(code: string): string {
+    return createHash('sha256').update(code).digest('hex');
   }
 
   private generateToken(userId: number, email: string, role: string) {

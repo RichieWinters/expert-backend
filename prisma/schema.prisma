@@ -22,7 +22,7 @@ enum Role {
 model EmailOtp {
   id        Int      @id @default(autoincrement())
   email     String
-  code      String
+  codeHash  String
   expiresAt DateTime
   createdAt DateTime @default(now())
 
