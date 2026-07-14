@@ -15,8 +15,14 @@ export class EmailService {
 
   async sendLoginCode(email: string, code: string): Promise<void> {
     if (!this.resend) {
-      this.logger.warn(`RESEND_API_KEY missing — OTP for ${email}: ${code}`);
-      return;
+      if (process.env.NODE_ENV !== 'production') {
+        this.logger.warn(`RESEND_API_KEY missing — OTP for ${email}: ${code}`);
+        return;
+      }
+      this.logger.error(
+        `RESEND_API_KEY missing in production — cannot send OTP to ${email}`,
+      );
+      throw new Error('Email service is not configured');
     }
 
     const from =

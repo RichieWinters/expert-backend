@@ -22,6 +22,13 @@ const USER_SELECT = {
   updatedAt: true,
 };
 
+const PUBLIC_LEADERBOARD_SELECT = {
+  id: true,
+  name: true,
+  balance: true,
+  avatarUrl: true,
+};
+
 type UserWithDecimalBalance = { balance: { toNumber(): number } } & Record<
   string,
   unknown
@@ -45,7 +52,7 @@ export class UserService {
   async getLeaderboard(limit = 10) {
     const users = await this.prisma.user.findMany({
       where: { isBanned: false },
-      select: USER_SELECT,
+      select: PUBLIC_LEADERBOARD_SELECT,
       orderBy: { balance: 'desc' },
       take: limit,
     });
