@@ -22,25 +22,38 @@ const USER_SELECT = {
   updatedAt: true,
 };
 
+type UserWithDecimalBalance = { balance: { toNumber(): number } } & Record<
+  string,
+  unknown
+>;
+
+function withNumericBalance<T extends UserWithDecimalBalance>(
+  user: T,
+): Omit<T, 'balance'> & { balance: number } {
+  return { ...user, balance: user.balance.toNumber() };
+}
+
 @Injectable()
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
   async findAll() {
-    return this.prisma.user.findMany({ select: USER_SELECT });
+    const users = await this.prisma.user.findMany({ select: USER_SELECT });
+    return users.map(withNumericBalance);
   }
 
   async getLeaderboard(limit = 10) {
-    return this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({
       where: { isBanned: false },
       select: USER_SELECT,
       orderBy: { balance: 'desc' },
       take: limit,
     });
+    return users.map(withNumericBalance);
   }
 
   async create(createUserDto: CreateUserDto) {
-    return this.prisma.user.create({
+    const user = await this.prisma.user.create({
       data: {
         name: createUserDto.name,
         balance: createUserDto.balance ?? 1000,
@@ -48,29 +61,33 @@ export class UserService {
       },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 
   async getMyProfile(userId: number) {
-    return this.prisma.user.findUnique({
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: USER_SELECT,
     });
+    return user ? withNumericBalance(user) : null;
   }
 
   async replenish(userId: number, amount: number) {
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: { balance: { increment: amount } },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 
   async completeOnboarding(userId: number, name: string) {
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: { name, onboardingCompleted: true },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 
   async uploadAvatar(userId: number, fileBuffer: Buffer, mimetype: string) {
@@ -90,26 +107,29 @@ export class UserService {
       throw new BadRequestException('Failed to upload avatar');
     }
 
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: { avatarUrl: result.secure_url },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 
   async banUser(id: number) {
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id },
       data: { isBanned: true },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 
   async unbanUser(id: number) {
-    return this.prisma.user.update({
+    const user = await this.prisma.user.update({
       where: { id },
       data: { isBanned: false },
       select: USER_SELECT,
     });
+    return withNumericBalance(user);
   }
 }

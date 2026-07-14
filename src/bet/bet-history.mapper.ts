@@ -29,14 +29,16 @@ export type BetHistoryItem = {
 
 export function toBetHistoryItem(bet: Bet): BetHistoryItem {
   const status = RESULT_TO_HISTORY_STATUS[bet.result];
+  const amount = bet.amount.toNumber();
+  const payout = bet.payout.toNumber();
   const displayAmount =
     bet.result === 'ACTIVE'
-      ? bet.amount
+      ? amount
       : bet.result === 'WIN'
-        ? bet.payout
+        ? payout
         : bet.result === 'LOSE'
-          ? -bet.amount
-          : bet.payout;
+          ? -amount
+          : payout;
 
   return {
     id: bet.id,
@@ -48,10 +50,10 @@ export function toBetHistoryItem(bet: Bet): BetHistoryItem {
     teamAImage: bet.teamAImage,
     teamBImage: bet.teamBImage,
     scheduledAt: bet.scheduledAt,
-    amount: bet.amount,
+    amount,
     displayAmount,
-    payout: bet.payout,
-    multiplier: bet.multiplier,
+    payout,
+    multiplier: bet.multiplier.toNumber(),
     pandaMatchId: bet.pandaMatchId,
     createdAt: bet.createdAt,
   };

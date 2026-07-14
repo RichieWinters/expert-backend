@@ -9,6 +9,7 @@ import { BookBetDto } from './dto/book-bet.dto';
 import { toBetHistoryItem } from './bet-history.mapper';
 import { PandaScoreService } from '../panda-score/panda-score.service';
 import { toAppMatchDto } from '../panda-score/panda-match.mapper';
+import { Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class BetService {
@@ -102,14 +103,16 @@ export class BetService {
       for (const bet of bets) {
         const isWin = bet.team === winnerTeam;
         const result = isWin ? 'WIN' : 'LOSE';
-        const payout = isWin ? bet.amount * bet.multiplier : 0;
+        const payout = isWin
+          ? bet.amount.times(bet.multiplier)
+          : new Prisma.Decimal(0);
 
         await tx.bet.update({
           where: { id: bet.id },
           data: { result, payout },
         });
 
-        if (isWin && payout > 0) {
+        if (isWin && payout.greaterThan(0)) {
           await tx.user.update({
             where: { id: bet.userId },
             data: { balance: { increment: payout } },

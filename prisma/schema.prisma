@@ -35,7 +35,7 @@ model User {
   email    String  @unique
   role     Role    @default(USER)
   isBanned Boolean @default(false)
-  balance  Float   @default(1000.00)
+  balance  Decimal @default(1000.00) @db.Decimal(14, 2)
   bets     Bet[]
 
   avatarUrl           String?
@@ -51,11 +51,11 @@ model Bet {
   userId       Int
   user         User      @relation(fields: [userId], references: [id])
   pandaMatchId Int
-  amount       Float
+  amount       Decimal   @db.Decimal(14, 2)
   team         String
   result       BetResult @default(ACTIVE)
-  payout       Float     @default(0)
-  multiplier   Float     @default(1.9)
+  payout       Decimal   @default(0) @db.Decimal(14, 2)
+  multiplier   Decimal   @default(1.9) @db.Decimal(6, 3)
 
   // Snapshot at book time 
   teamA         String
