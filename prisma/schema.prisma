@@ -47,15 +47,16 @@ model User {
 }
 
 model Bet {
-  id           Int       @id @default(autoincrement())
-  userId       Int
-  user         User      @relation(fields: [userId], references: [id])
-  pandaMatchId Int
-  amount       Decimal   @db.Decimal(14, 2)
-  team         String
-  result       BetResult @default(ACTIVE)
-  payout       Decimal   @default(0) @db.Decimal(14, 2)
-  multiplier   Decimal   @default(1.9) @db.Decimal(6, 3)
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id])
+  pandaMatchId   Int
+  amount         Decimal   @db.Decimal(14, 2)
+  team           String
+  result         BetResult @default(ACTIVE)
+  payout         Decimal   @default(0) @db.Decimal(14, 2)
+  multiplier     Decimal   @default(1.9) @db.Decimal(6, 3)
+  idempotencyKey String?
 
   // Snapshot at book time 
   teamA         String
@@ -69,6 +70,8 @@ model Bet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([userId, idempotencyKey])
   @@index([userId])
   @@index([pandaMatchId])
+  @@index([result, pandaMatchId])
 }

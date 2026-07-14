@@ -3,6 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookBetDto } from './dto/book-bet.dto';
@@ -13,6 +14,8 @@ import { Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class BetService {
+  private readonly logger = new Logger(BetService.name);
+
   constructor(
     private prisma: PrismaService,
     private pandaScore: PandaScoreService,
@@ -48,6 +51,15 @@ export class BetService {
   }
 
   async book(userId: number, dto: BookBetDto) {
+    if (dto.idempotencyKey) {
+      const existing = await this.prisma.bet.findFirst({
+        where: { userId, idempotencyKey: dto.idempotencyKey },
+      });
+      if (existing) {
+        return toBetHistoryItem(existing);
+      }
+    }
+
     const match = await this.loadBettableMatch(dto.pandaMatchId);
 
     if (dto.team !== match.teamA && dto.team !== match.teamB) {
@@ -56,42 +68,75 @@ export class BetService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      let updatedUser: { id: number } | null = null;
-      try {
-        updatedUser = await tx.user.update({
-          where: { id: userId, balance: { gte: dto.amount } },
-          data: { balance: { decrement: dto.amount } },
-          select: { id: true },
-        });
-      } catch {
-        const user = await tx.user.findUnique({
-          where: { id: userId },
-          select: { id: true },
-        });
-        if (!user) throw new BadRequestException('User not found');
-        throw new BadRequestException('Insufficient balance');
-      }
-      if (!updatedUser) throw new InternalServerErrorException();
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const stillBettable = await this.loadBettableMatch(
+            dto.pandaMatchId,
+          ).catch(() => null);
+          if (!stillBettable) {
+            throw new BadRequestException(
+              'Match is no longer open for betting',
+            );
+          }
 
-      const bet = await tx.bet.create({
-        data: {
-          userId,
-          pandaMatchId: match.pandaMatchId,
-          amount: dto.amount,
-          team: dto.team,
-          teamA: match.teamA,
-          teamB: match.teamB,
-          teamAImage: match.teamAImage,
-          teamBImage: match.teamBImage,
-          videogameName: match.videogameName,
-          leagueName: match.leagueName,
-          scheduledAt: new Date(match.scheduledAt),
+          let updatedUser: { id: number } | null = null;
+          try {
+            updatedUser = await tx.user.update({
+              where: { id: userId, balance: { gte: dto.amount } },
+              data: { balance: { decrement: dto.amount } },
+              select: { id: true },
+            });
+          } catch {
+            const user = await tx.user.findUnique({
+              where: { id: userId },
+              select: { id: true },
+            });
+            if (!user) throw new BadRequestException('User not found');
+            throw new BadRequestException('Insufficient balance');
+          }
+          if (!updatedUser) throw new InternalServerErrorException();
+
+          const bet = await tx.bet.create({
+            data: {
+              userId,
+              pandaMatchId: match.pandaMatchId,
+              amount: dto.amount,
+              team: dto.team,
+              idempotencyKey: dto.idempotencyKey,
+              teamA: match.teamA,
+              teamB: match.teamB,
+              teamAImage: match.teamAImage,
+              teamBImage: match.teamBImage,
+              videogameName: match.videogameName,
+              leagueName: match.leagueName,
+              scheduledAt: new Date(match.scheduledAt),
+            },
+          });
+
+          return toBetHistoryItem(bet);
         },
-      });
+        { timeout: 15_000 },
+      );
+    } catch (err) {
+      if (
+        dto.idempotencyKey &&
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        const existing = await this.prisma.bet.findFirst({
+          where: { userId, idempotencyKey: dto.idempotencyKey },
+        });
+        if (existing) {
+          return toBetHistoryItem(existing);
+        }
+      }
+      throw err;
+    }
+  }
 
-      return toBetHistoryItem(bet);
-    });
+  private static normalizeTeam(team: string): string {
+    return team.trim().toLowerCase();
   }
 
   async settlePandaMatch(pandaMatchId: number, winnerTeam: string) {
@@ -100,17 +145,26 @@ export class BetService {
         where: { pandaMatchId, result: 'ACTIVE' },
       });
 
+      const normalizedWinner = BetService.normalizeTeam(winnerTeam);
+      let anyWin = false;
+      let settled = 0;
+
       for (const bet of bets) {
-        const isWin = bet.team === winnerTeam;
+        const isWin = BetService.normalizeTeam(bet.team) === normalizedWinner;
+        if (isWin) anyWin = true;
+
         const result = isWin ? 'WIN' : 'LOSE';
         const payout = isWin
           ? bet.amount.times(bet.multiplier)
           : new Prisma.Decimal(0);
 
-        await tx.bet.update({
-          where: { id: bet.id },
+        // Guard against a concurrent settlement run (e.g. another replica)
+        const { count } = await tx.bet.updateMany({
+          where: { id: bet.id, result: 'ACTIVE' },
           data: { result, payout },
         });
+        if (count === 0) continue;
+        settled++;
 
         if (isWin && payout.greaterThan(0)) {
           await tx.user.update({
@@ -120,7 +174,15 @@ export class BetService {
         }
       }
 
-      return { settled: bets.length };
+      if (bets.length > 0 && !anyWin) {
+        this.logger.warn(
+          `No bet team matched winner "${winnerTeam}" for match ${pandaMatchId} ` +
+            `(bet teams: ${[...new Set(bets.map((b) => b.team))].join(', ')}) — ` +
+            'possible team-name mismatch, everyone resolved as LOSE',
+        );
+      }
+
+      return { settled };
     });
   }
 
@@ -130,11 +192,14 @@ export class BetService {
         where: { pandaMatchId, result: 'ACTIVE' },
       });
 
+      let refunded = 0;
       for (const bet of bets) {
-        await tx.bet.update({
-          where: { id: bet.id },
+        const { count } = await tx.bet.updateMany({
+          where: { id: bet.id, result: 'ACTIVE' },
           data: { result: 'CANCELLED', payout: bet.amount },
         });
+        if (count === 0) continue;
+        refunded++;
 
         await tx.user.update({
           where: { id: bet.userId },
@@ -142,7 +207,7 @@ export class BetService {
         });
       }
 
-      return { refunded: bets.length };
+      return { refunded };
     });
   }
 }

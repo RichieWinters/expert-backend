@@ -1,5 +1,11 @@
-import { IsString, IsNumber, IsPositive } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsString,
+  IsNumber,
+  IsPositive,
+  IsOptional,
+  MaxLength,
+} from 'class-validator';
+import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 
 export class BookBetDto {
   @ApiProperty({ description: 'PandaScore match id', example: 1246497 })
@@ -18,4 +24,16 @@ export class BookBetDto {
   })
   @IsString()
   team: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Client-generated key (e.g. UUID) identifying this booking attempt. ' +
+      'Retrying the same booking (e.g. after a timeout) with the same key ' +
+      'returns the original bet instead of creating a duplicate.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  idempotencyKey?: string;
 }
