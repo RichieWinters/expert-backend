@@ -43,10 +43,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   private resolve(exception: unknown): { status: number; message: unknown } {
     if (exception instanceof HttpException) {
-      return {
-        status: exception.getStatus(),
-        message: exception.getResponse(),
-      };
+      const status = exception.getStatus();
+      const body = exception.getResponse();
+      const message = this.hasMessage(body) ? body.message : body;
+      return { status, message };
     }
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
@@ -66,5 +66,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       message: 'Internal server error',
     };
+  }
+
+  private hasMessage(body: unknown): body is { message: unknown } {
+    return typeof body === 'object' && body !== null && 'message' in body;
   }
 }
