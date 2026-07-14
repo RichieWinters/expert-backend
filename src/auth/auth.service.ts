@@ -72,16 +72,26 @@ export class AuthService {
       throw new UnauthorizedException('Account is banned');
     }
 
-    const token = this.generateToken(user.id, user.email, user.role);
+    const updatedUser = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+
+    const token = this.generateToken(
+      updatedUser.id,
+      updatedUser.email,
+      updatedUser.role,
+      updatedUser.tokenVersion,
+    );
 
     return {
       isNewUser,
-      onboardingCompleted: user.onboardingCompleted,
+      onboardingCompleted: updatedUser.onboardingCompleted,
       user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        role: updatedUser.role,
       },
       token,
     };
@@ -95,8 +105,13 @@ export class AuthService {
     return createHash('sha256').update(code).digest('hex');
   }
 
-  private generateToken(userId: number, email: string, role: string) {
-    return this.jwtService.sign({ sub: userId, email, role });
+  private generateToken(
+    userId: number,
+    email: string,
+    role: string,
+    tokenVersion: number,
+  ) {
+    return this.jwtService.sign({ sub: userId, email, role, tokenVersion });
   }
 
   async validateUser(userId: number) {
@@ -109,6 +124,7 @@ export class AuthService {
         role: true,
         isBanned: true,
         balance: true,
+        tokenVersion: true,
       },
     });
   }

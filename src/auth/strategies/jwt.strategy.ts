@@ -14,7 +14,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: number; email: string }) {
+  async validate(payload: {
+    sub: number;
+    email: string;
+    tokenVersion: number;
+  }) {
     const user = await this.authService.validateUser(payload.sub);
 
     if (!user) {
@@ -23,6 +27,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (user.isBanned) {
       throw new UnauthorizedException('Account is banned');
+    }
+
+    if (user.tokenVersion !== payload.tokenVersion) {
+      throw new UnauthorizedException('Session expired, please log in again');
     }
 
     return user;
