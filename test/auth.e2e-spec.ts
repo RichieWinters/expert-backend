@@ -59,7 +59,7 @@ describe('Auth (e2e)', () => {
   it('POST /auth/otp/verify for a banned user returns a flat, plain-string message', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/otp/verify')
-      .send({ email, code })
+      .send({ email, code, clientType: 'CLIENT' })
       .expect(401);
 
     const body = res.body as {

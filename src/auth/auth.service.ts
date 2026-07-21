@@ -1,10 +1,16 @@
 import { randomInt, createHash } from 'crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { ClientType } from './enums/client-type.enum';
+import { Role } from '../../generated/prisma/client';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 
@@ -35,7 +41,7 @@ export class AuthService {
     return { message: 'If this email is valid, a code has been sent.' };
   }
 
-  async verifyOtp({ email, code }: VerifyOtpDto) {
+  async verifyOtp({ email, code, clientType }: VerifyOtpDto) {
     const normalizedEmail = email.trim().toLowerCase();
 
     const otp = await this.prisma.emailOtp.findFirst({
@@ -72,16 +78,22 @@ export class AuthService {
       throw new UnauthorizedException('Account is banned');
     }
 
+    if (clientType === ClientType.ADMIN && user.role !== Role.ADMIN) {
+      throw new ForbiddenException('Admin access required');
+    }
+
     const updatedUser = await this.prisma.user.update({
       where: { id: user.id },
-      data: { tokenVersion: { increment: 1 } },
+      data: this.versionIncrementData(clientType),
     });
 
+    const tokenVersion = this.getTokenVersion(updatedUser, clientType);
     const token = this.generateToken(
       updatedUser.id,
       updatedUser.email,
       updatedUser.role,
-      updatedUser.tokenVersion,
+      clientType,
+      tokenVersion,
     );
 
     return {
@@ -97,6 +109,30 @@ export class AuthService {
     };
   }
 
+  async logout(userId: number, clientType: ClientType) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: this.versionIncrementData(clientType),
+    });
+
+    return { message: 'Logged out successfully' };
+  }
+
+  private versionIncrementData(clientType: ClientType) {
+    return clientType === ClientType.ADMIN
+      ? { adminTokenVersion: { increment: 1 } }
+      : { tokenVersion: { increment: 1 } };
+  }
+
+  private getTokenVersion(
+    user: { tokenVersion: number; adminTokenVersion: number },
+    clientType: ClientType,
+  ) {
+    return clientType === ClientType.ADMIN
+      ? user.adminTokenVersion
+      : user.tokenVersion;
+  }
+
   private generateCode(): string {
     return String(randomInt(1000, 10000));
   }
@@ -109,9 +145,16 @@ export class AuthService {
     userId: number,
     email: string,
     role: string,
+    clientType: ClientType,
     tokenVersion: number,
   ) {
-    return this.jwtService.sign({ sub: userId, email, role, tokenVersion });
+    return this.jwtService.sign({
+      sub: userId,
+      email,
+      role,
+      clientType,
+      tokenVersion,
+    });
   }
 
   async validateUser(userId: number) {
@@ -125,6 +168,7 @@ export class AuthService {
         isBanned: true,
         balance: true,
         tokenVersion: true,
+        adminTokenVersion: true,
       },
     });
   }

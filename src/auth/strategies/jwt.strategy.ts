@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AuthService } from '../auth.service';
 import { JWT_SECRET } from '../auth.constants';
+import { ClientType } from '../enums/client-type.enum';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -18,6 +19,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     sub: number;
     email: string;
     tokenVersion: number;
+    clientType?: ClientType;
   }) {
     const user = await this.authService.validateUser(payload.sub);
 
@@ -29,10 +31,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Account is banned');
     }
 
-    if (user.tokenVersion !== payload.tokenVersion) {
+    const clientType = payload.clientType ?? ClientType.CLIENT;
+    const expectedVersion =
+      clientType === ClientType.ADMIN
+        ? user.adminTokenVersion
+        : user.tokenVersion;
+
+    if (expectedVersion !== payload.tokenVersion) {
       throw new UnauthorizedException('Session expired, please log in again');
     }
 
-    return user;
+    return { ...user, clientType };
   }
 }
