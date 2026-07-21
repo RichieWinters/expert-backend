@@ -7,6 +7,11 @@ export type PandaRawOpponent = {
   type: string;
 };
 
+export type PandaRawResult = {
+  team_id: number;
+  score: number;
+};
+
 export type PandaRawMatch = {
   id: number;
   status: string;
@@ -15,6 +20,7 @@ export type PandaRawMatch = {
   league?: { name?: string } | null;
   videogame?: { name?: string; slug?: string } | null;
   winner?: { name?: string } | null;
+  results?: PandaRawResult[] | null;
 };
 
 export type PandaRawIncident = {

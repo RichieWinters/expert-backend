@@ -1,11 +1,12 @@
 import { Bet, BetResult } from '../../generated/prisma/client';
 
-export type HistoryBetStatus = 'ACTIVE' | 'WIN' | 'LOSE' | 'CANCELLED';
+export type HistoryBetStatus = 'ACTIVE' | 'WIN' | 'LOSE' | 'DRAW' | 'CANCELLED';
 
 const RESULT_TO_HISTORY_STATUS: Record<BetResult, HistoryBetStatus> = {
   ACTIVE: 'ACTIVE',
   WIN: 'WIN',
   LOSE: 'LOSE',
+  DRAW: 'DRAW',
   CANCELLED: 'CANCELLED',
 };
 
@@ -32,13 +33,7 @@ export function toBetHistoryItem(bet: Bet): BetHistoryItem {
   const amount = bet.amount.toNumber();
   const payout = bet.payout.toNumber();
   const displayAmount =
-    bet.result === 'ACTIVE'
-      ? amount
-      : bet.result === 'WIN'
-        ? payout
-        : bet.result === 'LOSE'
-          ? -amount
-          : payout;
+    bet.result === 'ACTIVE' ? amount : bet.result === 'LOSE' ? -amount : payout;
 
   return {
     id: bet.id,

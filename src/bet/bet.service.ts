@@ -186,6 +186,31 @@ export class BetService {
     });
   }
 
+  async drawPandaMatch(pandaMatchId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const bets = await tx.bet.findMany({
+        where: { pandaMatchId, result: 'ACTIVE' },
+      });
+
+      let drawn = 0;
+      for (const bet of bets) {
+        const { count } = await tx.bet.updateMany({
+          where: { id: bet.id, result: 'ACTIVE' },
+          data: { result: 'DRAW', payout: bet.amount },
+        });
+        if (count === 0) continue;
+        drawn++;
+
+        await tx.user.update({
+          where: { id: bet.userId },
+          data: { balance: { increment: bet.amount } },
+        });
+      }
+
+      return { drawn };
+    });
+  }
+
   async refundPandaMatch(pandaMatchId: number) {
     return this.prisma.$transaction(async (tx) => {
       const bets = await tx.bet.findMany({

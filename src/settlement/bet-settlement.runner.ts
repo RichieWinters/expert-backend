@@ -20,22 +20,39 @@ export class BetSettlementRunner {
 
     if (status === 'finished') {
       const winnerName = winner?.name?.trim();
-      if (!winnerName) {
-        this.logger.warn({
-          ...ctx,
-          msg: 'Finished match has no winner yet — will retry next tick',
-        });
+      if (winnerName) {
+        const { settled } = await this.betService.settlePandaMatch(
+          pandaMatchId,
+          winnerName,
+        );
+        this.logger.log({ ...ctx, settled, winnerName });
         return;
       }
-      const { settled } = await this.betService.settlePandaMatch(
-        pandaMatchId,
-        winnerName,
-      );
-      this.logger.log({ ...ctx, settled, winnerName });
+
+      if (this.isConfirmedDraw(raw)) {
+        const { drawn } = await this.betService.drawPandaMatch(pandaMatchId);
+        this.logger.log({ ...ctx, drawn, msg: 'Draw detected — refunded' });
+        return;
+      }
+
+      this.logger.warn({
+        ...ctx,
+        msg: 'Finished match has no winner yet — will retry next tick',
+      });
     } else if (status === 'canceled' || status === 'postponed') {
       const { refunded } = await this.betService.refundPandaMatch(pandaMatchId);
       this.logger.log({ ...ctx, refunded });
     }
+  }
+
+  private isConfirmedDraw(raw: PandaRawMatch): boolean {
+    const results = raw.results;
+    if (!results || results.length !== 2) return false;
+    const [a, b] = results;
+    if (typeof a.score !== 'number' || typeof b.score !== 'number') {
+      return false;
+    }
+    return a.score === b.score;
   }
 
   async pollAndSettle(maxConcurrent = 5): Promise<void> {

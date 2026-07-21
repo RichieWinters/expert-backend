@@ -12,6 +12,7 @@ enum BetResult {
   ACTIVE
   WIN
   LOSE
+  DRAW
   CANCELLED
 }
 
