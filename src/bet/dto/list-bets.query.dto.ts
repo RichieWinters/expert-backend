@@ -14,6 +14,11 @@ import { BetResult } from '../../../generated/prisma/client';
 
 export type SortOrder = 'ASC' | 'DESC';
 
+export const BET_STATUS_DB_KEY = 'result' as const;
+
+export const toBetDbField = (field: string) =>
+  field === 'status' ? BET_STATUS_DB_KEY : field;
+
 export const BET_SORT_FIELDS = [
   'id',
   'createdAt',
@@ -21,7 +26,7 @@ export const BET_SORT_FIELDS = [
   'scheduledAt',
   'amount',
   'payout',
-  'result',
+  'status',
   'userId',
   'pandaMatchId',
 ] as const;

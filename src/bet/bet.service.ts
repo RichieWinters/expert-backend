@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookBetDto } from './dto/book-bet.dto';
-import { ListBetsQueryDto } from './dto/list-bets.query.dto';
+import {
+  ListBetsQueryDto,
+  BET_STATUS_DB_KEY,
+  toBetDbField,
+} from './dto/list-bets.query.dto';
 import { toBetHistoryItem, BetHistoryItem } from './bet-history.mapper';
 import { PandaScoreService } from '../panda-score/panda-score.service';
 import { toAppMatchDto } from '../panda-score/panda-match.mapper';
@@ -27,13 +31,13 @@ export class BetService {
   ): Promise<{ data: BetHistoryItem[]; total: number }> {
     const page = query.page ?? 1;
     const perPage = query.perPage ?? 20;
-    const sortField = query.sortField ?? 'createdAt';
+    const sortField = toBetDbField(query.sortField ?? 'createdAt');
     const sortOrder = (query.sortOrder ?? 'DESC').toLowerCase() as
       | 'asc'
       | 'desc';
 
     const where: Prisma.BetWhereInput = {};
-    if (query.status) where.result = query.status;
+    if (query.status) where[BET_STATUS_DB_KEY] = query.status;
     if (query.userId) where.userId = query.userId;
     if (query.pandaMatchId) where.pandaMatchId = query.pandaMatchId;
     if (query.createdFrom || query.createdTo) {
