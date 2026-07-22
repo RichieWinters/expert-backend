@@ -3,9 +3,12 @@ import {
   Get,
   Post,
   Body,
+  Query,
+  Res,
   UseGuards,
   Request,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -14,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { BetService } from './bet.service';
 import { BookBetDto } from './dto/book-bet.dto';
+import { ListBetsQueryDto } from './dto/list-bets.query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -62,8 +66,22 @@ export class BetController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiBearerAuth()
-  @ApiOperation({ summary: '[Admin] Get all bets' })
-  async getAllBets() {
-    return this.betService.findAll();
+  @ApiOperation({
+    summary: '[Admin] Get all bets (paginated, sortable, filterable)',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Paginated bets with eager-loaded user relation. Total count is ' +
+      'returned both as an X-Total-Count header (react-admin convention) ' +
+      'and in the response body.',
+  })
+  async getAllBets(
+    @Query() query: ListBetsQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { data, total } = await this.betService.findAll(query);
+    res.setHeader('X-Total-Count', total.toString());
+    return { data, total };
   }
 }

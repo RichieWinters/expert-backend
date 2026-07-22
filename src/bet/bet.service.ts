@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookBetDto } from './dto/book-bet.dto';
-import { toBetHistoryItem } from './bet-history.mapper';
+import { ListBetsQueryDto } from './dto/list-bets.query.dto';
+import { toBetHistoryItem, BetHistoryItem } from './bet-history.mapper';
 import { PandaScoreService } from '../panda-score/panda-score.service';
 import { toAppMatchDto } from '../panda-score/panda-match.mapper';
 import { Prisma } from '../../generated/prisma/client';
@@ -21,11 +22,39 @@ export class BetService {
     private pandaScore: PandaScoreService,
   ) {}
 
-  async findAll() {
-    const bets = await this.prisma.bet.findMany({
-      orderBy: { createdAt: 'desc' },
-    });
-    return bets.map(toBetHistoryItem);
+  async findAll(
+    query: ListBetsQueryDto,
+  ): Promise<{ data: BetHistoryItem[]; total: number }> {
+    const page = query.page ?? 1;
+    const perPage = query.perPage ?? 20;
+    const sortField = query.sortField ?? 'createdAt';
+    const sortOrder = (query.sortOrder ?? 'DESC').toLowerCase() as
+      | 'asc'
+      | 'desc';
+
+    const where: Prisma.BetWhereInput = {};
+    if (query.status) where.result = query.status;
+    if (query.userId) where.userId = query.userId;
+    if (query.pandaMatchId) where.pandaMatchId = query.pandaMatchId;
+    if (query.createdFrom || query.createdTo) {
+      where.createdAt = {
+        ...(query.createdFrom ? { gte: new Date(query.createdFrom) } : {}),
+        ...(query.createdTo ? { lte: new Date(query.createdTo) } : {}),
+      };
+    }
+
+    const [bets, total] = await this.prisma.$transaction([
+      this.prisma.bet.findMany({
+        where,
+        orderBy: { [sortField]: sortOrder },
+        skip: (page - 1) * perPage,
+        take: perPage,
+        include: { user: true },
+      }),
+      this.prisma.bet.count({ where }),
+    ]);
+
+    return { data: bets.map(toBetHistoryItem), total };
   }
 
   async findUserBets(userId: number) {

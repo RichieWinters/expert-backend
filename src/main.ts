@@ -21,6 +21,7 @@ async function bootstrap() {
   app.enableCors({
     origin: frontendUrl ?? false,
     credentials: true,
+    exposedHeaders: ['X-Total-Count'],
   });
 
   const config = new DocumentBuilder()

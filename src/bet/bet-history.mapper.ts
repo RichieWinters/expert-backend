@@ -1,4 +1,4 @@
-import { Bet, BetResult } from '../../generated/prisma/client';
+import { Bet, BetResult, User } from '../../generated/prisma/client';
 
 export type HistoryBetStatus = 'ACTIVE' | 'WIN' | 'LOSE' | 'DRAW' | 'CANCELLED';
 
@@ -12,6 +12,7 @@ const RESULT_TO_HISTORY_STATUS: Record<BetResult, HistoryBetStatus> = {
 
 export type BetHistoryItem = {
   id: number;
+  userId: number;
   status: HistoryBetStatus;
   title: string;
   teamA: string;
@@ -26,9 +27,15 @@ export type BetHistoryItem = {
   multiplier: number;
   pandaMatchId: number;
   createdAt: Date;
+  user?: {
+    id: number;
+    name: string | null;
+    email: string;
+    avatarUrl: string | null;
+  };
 };
 
-export function toBetHistoryItem(bet: Bet): BetHistoryItem {
+export function toBetHistoryItem(bet: Bet & { user?: User }): BetHistoryItem {
   const status = RESULT_TO_HISTORY_STATUS[bet.result];
   const amount = bet.amount.toNumber();
   const payout = bet.payout.toNumber();
@@ -37,6 +44,7 @@ export function toBetHistoryItem(bet: Bet): BetHistoryItem {
 
   return {
     id: bet.id,
+    userId: bet.userId,
     status,
     title: `${bet.videogameName}: ${bet.leagueName}`,
     teamA: bet.teamA,
@@ -51,5 +59,15 @@ export function toBetHistoryItem(bet: Bet): BetHistoryItem {
     multiplier: bet.multiplier.toNumber(),
     pandaMatchId: bet.pandaMatchId,
     createdAt: bet.createdAt,
+    ...(bet.user
+      ? {
+          user: {
+            id: bet.user.id,
+            name: bet.user.name,
+            email: bet.user.email,
+            avatarUrl: bet.user.avatarUrl,
+          },
+        }
+      : {}),
   };
 }
