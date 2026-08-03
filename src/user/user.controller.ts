@@ -10,9 +10,11 @@ import {
   Request,
   HttpCode,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
@@ -28,6 +30,7 @@ import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ReplenishDto } from './dto/replenish.dto';
 import { OnboardingDto } from './dto/onboarding.dto';
+import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -141,7 +144,7 @@ export class UserController {
   @ApiResponse({ status: 400, description: 'Missing or invalid file' })
   async uploadAvatar(
     @Request() req: { user: { id: number } },
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFile() file: { buffer: Buffer; mimetype: string } | undefined,
   ) {
     if (!file) {
       throw new BadRequestException('No file provided');
@@ -157,11 +160,23 @@ export class UserController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiBearerAuth()
-  @ApiOperation({ summary: '[Admin] Get all users' })
-  @ApiResponse({ status: 200, description: 'Returns all users' })
+  @ApiOperation({
+    summary: '[Admin] Get all users (paginated, sortable, filterable)',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Paginated users. Total count is returned both as an X-Total-Count ' +
+      'header (react-admin convention) and in the response body.',
+  })
   @ApiResponse({ status: 403, description: 'Forbidden - Admin only' })
-  async getAllUsers() {
-    return this.userService.findAll();
+  async getAllUsers(
+    @Query() query: ListUsersQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { data, total } = await this.userService.findAll(query);
+    res.setHeader('X-Total-Count', total.toString());
+    return { data, total };
   }
 
   @Post()

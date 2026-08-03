@@ -2,6 +2,8 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import { Prisma } from '../../generated/prisma/client';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -44,9 +46,42 @@ function withNumericBalance<T extends UserWithDecimalBalance>(
 export class UserService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll() {
-    const users = await this.prisma.user.findMany({ select: USER_SELECT });
-    return users.map(withNumericBalance);
+  async findAll(
+    query: ListUsersQueryDto,
+  ): Promise<{ data: ReturnType<typeof withNumericBalance>[]; total: number }> {
+    const page = query.page ?? 1;
+    const perPage = query.perPage ?? 20;
+    const sortField = query.sortField ?? 'createdAt';
+    const sortOrder = (query.sortOrder ?? 'DESC').toLowerCase() as
+      | 'asc'
+      | 'desc';
+
+    const where: Prisma.UserWhereInput = {};
+    if (query.ids?.length) {
+      where.id = { in: query.ids };
+    }
+    if (query.role) where.role = query.role;
+    if (query.isBanned !== undefined) where.isBanned = query.isBanned;
+    if (query.q?.trim()) {
+      const q = query.q.trim();
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        select: USER_SELECT,
+        orderBy: { [sortField]: sortOrder },
+        skip: (page - 1) * perPage,
+        take: perPage,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return { data: users.map(withNumericBalance), total };
   }
 
   async getLeaderboard(limit = 10) {
