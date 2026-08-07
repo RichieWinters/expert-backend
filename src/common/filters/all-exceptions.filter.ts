@@ -24,7 +24,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const { status, message } = this.resolve(exception);
+    const { status, message, extras } = this.resolve(exception);
 
     if (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
       this.logger.error(
@@ -36,17 +36,36 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...extras,
       path: request.url,
       timestamp: new Date().toISOString(),
     });
   }
 
-  private resolve(exception: unknown): { status: number; message: unknown } {
+  private resolve(exception: unknown): {
+    status: number;
+    message: unknown;
+    extras?: Record<string, unknown>;
+  } {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
-      const message = this.hasMessage(body) ? body.message : body;
-      return { status, message };
+      if (typeof body === 'string') {
+        return { status, message: body };
+      }
+      if (this.hasMessage(body)) {
+        const { message, ...rest } = body as {
+          message: unknown;
+        } & Record<string, unknown>;
+        delete rest.statusCode;
+        delete rest.error;
+        return {
+          status,
+          message,
+          extras: Object.keys(rest).length > 0 ? rest : undefined,
+        };
+      }
+      return { status, message: body };
     }
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {

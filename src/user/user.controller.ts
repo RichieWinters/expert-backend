@@ -28,12 +28,12 @@ import {
 } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
-import { ReplenishDto } from './dto/replenish.dto';
 import { OnboardingDto } from './dto/onboarding.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { FREE_COIN_AMOUNT, FREE_COIN_COOLDOWN_SECONDS } from './user.constants';
 
 @ApiTags('users')
 @Controller('users')
@@ -77,17 +77,20 @@ export class UserController {
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Add funds to current user balance' })
+  @ApiOperation({
+    summary: `Claim free coins (+${FREE_COIN_AMOUNT}, ${FREE_COIN_COOLDOWN_SECONDS}s cooldown)`,
+  })
   @ApiResponse({
     status: 200,
     description: 'Returns updated user with new balance',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async replenish(
-    @Request() req: { user: { id: number } },
-    @Body() replenishDto: ReplenishDto,
-  ) {
-    return this.userService.replenish(req.user.id, replenishDto.amount);
+  @ApiResponse({
+    status: 429,
+    description: 'Cooldown active — wait before claiming again',
+  })
+  async replenish(@Request() req: { user: { id: number } }) {
+    return this.userService.replenish(req.user.id);
   }
 
   @Patch('me/onboarding')

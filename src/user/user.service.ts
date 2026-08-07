@@ -1,6 +1,8 @@
 import {
   Injectable,
   BadRequestException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
@@ -8,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { Prisma } from '../../generated/prisma/client';
+import { FREE_COIN_AMOUNT, FREE_COIN_COOLDOWN_SECONDS } from './user.constants';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -121,13 +124,55 @@ export class UserService {
     return withNumericBalance(user);
   }
 
-  async replenish(userId: number, amount: number) {
-    const user = await this.prisma.user.update({
-      where: { id: userId },
-      data: { balance: { increment: amount } },
-      select: USER_SELECT,
+  async replenish(userId: number) {
+    const now = new Date();
+    const cooldownMs = FREE_COIN_COOLDOWN_SECONDS * 1000;
+    const cutoff = new Date(now.getTime() - cooldownMs);
+
+    const { count } = await this.prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [{ lastReplenishAt: null }, { lastReplenishAt: { lte: cutoff } }],
+      },
+      data: {
+        balance: { increment: FREE_COIN_AMOUNT },
+        lastReplenishAt: now,
+      },
     });
-    return withNumericBalance(user);
+
+    if (count === 0) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { lastReplenishAt: true },
+      });
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      const elapsedMs = user.lastReplenishAt
+        ? now.getTime() - user.lastReplenishAt.getTime()
+        : 0;
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((cooldownMs - elapsedMs) / 1000),
+      );
+
+      throw new HttpException(
+        {
+          message: 'Please wait before claiming again.',
+          retryAfterSeconds,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const profile = await this.getMyProfile(userId);
+    return {
+      ...profile,
+      amountGranted: FREE_COIN_AMOUNT,
+      cooldownSeconds: FREE_COIN_COOLDOWN_SECONDS,
+      nextReplenishAt: new Date(now.getTime() + cooldownMs).toISOString(),
+    };
   }
 
   async completeOnboarding(userId: number, name: string) {
