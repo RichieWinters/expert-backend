@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   NotFoundException,
   InternalServerErrorException,
   Logger,
@@ -15,7 +16,7 @@ import {
 import { toBetHistoryItem, BetHistoryItem } from './bet-history.mapper';
 import { PandaScoreService } from '../panda-score/panda-score.service';
 import { toAppMatchDto } from '../panda-score/panda-match.mapper';
-import { Prisma } from '../../generated/prisma/client';
+import { Bet, Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class BetService {
@@ -83,12 +84,26 @@ export class BetService {
     return match;
   }
 
+  private assertIdempotentPayloadMatch(existing: Bet, dto: BookBetDto): void {
+    const amountMatches = existing.amount.equals(dto.amount);
+    if (
+      existing.pandaMatchId !== dto.pandaMatchId ||
+      existing.team !== dto.team ||
+      !amountMatches
+    ) {
+      throw new ConflictException(
+        'Idempotency key already used with a different bet payload',
+      );
+    }
+  }
+
   async book(userId: number, dto: BookBetDto) {
     if (dto.idempotencyKey) {
       const existing = await this.prisma.bet.findFirst({
         where: { userId, idempotencyKey: dto.idempotencyKey },
       });
       if (existing) {
+        this.assertIdempotentPayloadMatch(existing, dto);
         return toBetHistoryItem(existing);
       }
     }
@@ -136,6 +151,7 @@ export class BetService {
               pandaMatchId: match.pandaMatchId,
               amount: dto.amount,
               team: dto.team,
+              multiplier: match.multiplier,
               idempotencyKey: dto.idempotencyKey,
               teamA: match.teamA,
               teamB: match.teamB,
@@ -161,6 +177,7 @@ export class BetService {
           where: { userId, idempotencyKey: dto.idempotencyKey },
         });
         if (existing) {
+          this.assertIdempotentPayloadMatch(existing, dto);
           return toBetHistoryItem(existing);
         }
       }

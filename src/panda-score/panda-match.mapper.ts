@@ -11,6 +11,7 @@ export type AppMatchDto = {
   pandaMatchId: number;
   status: PandaMatchStatus;
   bettable: boolean;
+  multiplier: number;
   teamA: string;
   teamB: string;
   teamAImage?: string;
@@ -20,6 +21,8 @@ export type AppMatchDto = {
   leagueName: string;
   scheduledAt: string;
 };
+
+export const DEFAULT_MATCH_MULTIPLIER = 1.9;
 
 function teamFromOpponents(match: PandaRawMatch, index: 0 | 1) {
   const row = match.opponents[index]?.opponent;
@@ -46,6 +49,7 @@ export function toAppMatchDto(match: PandaRawMatch): AppMatchDto | null {
     pandaMatchId: match.id,
     status,
     bettable: isBettablePandaStatus(status),
+    multiplier: DEFAULT_MATCH_MULTIPLIER,
     teamA,
     teamB,
     teamAImage: imageFromOpponents(match, 0),

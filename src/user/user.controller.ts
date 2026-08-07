@@ -49,6 +49,7 @@ export class UserController {
     description: 'Returns profile with balance and avatar',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'User not found' })
   async getMe(@Request() req: { user: { id: number } }) {
     return this.userService.getMyProfile(req.user.id);
   }

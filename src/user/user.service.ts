@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -111,7 +115,10 @@ export class UserService {
       where: { id: userId },
       select: USER_SELECT,
     });
-    return user ? withNumericBalance(user) : null;
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return withNumericBalance(user);
   }
 
   async replenish(userId: number, amount: number) {
