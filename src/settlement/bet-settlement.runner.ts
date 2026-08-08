@@ -19,13 +19,13 @@ export class BetSettlementRunner {
     const ctx = { pandaMatchId, status };
 
     if (status === 'finished') {
-      const winnerName = winner?.name?.trim();
-      if (winnerName) {
+      const winnerTeamId = winner?.id;
+      if (typeof winnerTeamId === 'number') {
         const { settled } = await this.betService.settlePandaMatch(
           pandaMatchId,
-          winnerName,
+          winnerTeamId,
         );
-        this.logger.log({ ...ctx, settled, winnerName });
+        this.logger.log({ ...ctx, settled, winnerTeamId });
         return;
       }
 

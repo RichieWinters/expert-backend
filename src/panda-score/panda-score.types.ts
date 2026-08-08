@@ -19,7 +19,7 @@ export type PandaRawMatch = {
   opponents: PandaRawOpponent[];
   league?: { name?: string } | null;
   videogame?: { name?: string; slug?: string } | null;
-  winner?: { name?: string } | null;
+  winner?: { id?: number; name?: string } | null;
   results?: PandaRawResult[] | null;
 };
 

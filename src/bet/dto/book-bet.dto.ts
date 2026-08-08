@@ -19,7 +19,8 @@ export class BookBetDto {
   amount: number;
 
   @ApiProperty({
-    description: 'Picked team name (must equal teamA or teamB)',
+    description:
+      'Picked team name (must equal teamA or teamB); server resolves PandaScore teamId',
     example: 'Entropixq',
   })
   @IsString()

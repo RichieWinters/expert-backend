@@ -14,6 +14,8 @@ export type AppMatchDto = {
   multiplier: number;
   teamA: string;
   teamB: string;
+  teamAId: number;
+  teamBId: number;
   teamAImage?: string;
   teamBImage?: string;
   videogameName: string;
@@ -29,6 +31,14 @@ function teamFromOpponents(match: PandaRawMatch, index: 0 | 1) {
   return row?.name?.trim() ?? '';
 }
 
+function teamIdFromOpponents(
+  match: PandaRawMatch,
+  index: 0 | 1,
+): number | null {
+  const id = match.opponents[index]?.opponent?.id;
+  return typeof id === 'number' && Number.isFinite(id) ? id : null;
+}
+
 function imageFromOpponents(match: PandaRawMatch, index: 0 | 1) {
   const url = match.opponents[index]?.opponent?.image_url;
   return url ?? undefined;
@@ -40,7 +50,9 @@ export function toAppMatchDto(match: PandaRawMatch): AppMatchDto | null {
 
   const teamA = teamFromOpponents(match, 0);
   const teamB = teamFromOpponents(match, 1);
-  if (!teamA || !teamB) return null;
+  const teamAId = teamIdFromOpponents(match, 0);
+  const teamBId = teamIdFromOpponents(match, 1);
+  if (!teamA || !teamB || teamAId === null || teamBId === null) return null;
 
   if (!isPandaMatchStatus(match.status)) return null;
   const status: PandaMatchStatus = match.status;
@@ -52,6 +64,8 @@ export function toAppMatchDto(match: PandaRawMatch): AppMatchDto | null {
     multiplier: DEFAULT_MATCH_MULTIPLIER,
     teamA,
     teamB,
+    teamAId,
+    teamBId,
     teamAImage: imageFromOpponents(match, 0),
     teamBImage: imageFromOpponents(match, 1),
     videogameName: match.videogame?.name ?? videogameSlug,

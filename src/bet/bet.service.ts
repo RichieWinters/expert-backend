@@ -116,6 +116,8 @@ export class BetService {
       );
     }
 
+    const teamId = dto.team === match.teamA ? match.teamAId : match.teamBId;
+
     try {
       return await this.prisma.$transaction(
         async (tx) => {
@@ -151,10 +153,13 @@ export class BetService {
               pandaMatchId: match.pandaMatchId,
               amount: dto.amount,
               team: dto.team,
+              teamId,
               multiplier: match.multiplier,
               idempotencyKey: dto.idempotencyKey,
               teamA: match.teamA,
               teamB: match.teamB,
+              teamAId: match.teamAId,
+              teamBId: match.teamBId,
               teamAImage: match.teamAImage,
               teamBImage: match.teamBImage,
               videogameName: match.videogameName,
@@ -185,24 +190,33 @@ export class BetService {
     }
   }
 
-  private static normalizeTeam(team: string): string {
-    return team.trim().toLowerCase();
-  }
-
-  async settlePandaMatch(pandaMatchId: number, winnerTeam: string) {
+  async settlePandaMatch(pandaMatchId: number, winnerTeamId: number) {
     return this.prisma.$transaction(async (tx) => {
       const bets = await tx.bet.findMany({
         where: { pandaMatchId, result: 'ACTIVE' },
       });
 
-      const normalizedWinner = BetService.normalizeTeam(winnerTeam);
-      let anyWin = false;
+      if (bets.length === 0) {
+        return { settled: 0 };
+      }
+
+      const winnerIsKnownSide = bets.some(
+        (bet) => bet.teamAId === winnerTeamId || bet.teamBId === winnerTeamId,
+      );
+      if (!winnerIsKnownSide) {
+        this.logger.error(
+          `Unknown winnerTeamId ${winnerTeamId} for match ${pandaMatchId} ` +
+            `(side ids: ${[
+              ...new Set(bets.flatMap((b) => [b.teamAId, b.teamBId])),
+            ].join(', ')}) — leaving bets ACTIVE`,
+        );
+        return { settled: 0 };
+      }
+
       let settled = 0;
 
       for (const bet of bets) {
-        const isWin = BetService.normalizeTeam(bet.team) === normalizedWinner;
-        if (isWin) anyWin = true;
-
+        const isWin = bet.teamId === winnerTeamId;
         const result = isWin ? 'WIN' : 'LOSE';
         const payout = isWin
           ? bet.amount.times(bet.multiplier)
@@ -222,14 +236,6 @@ export class BetService {
             data: { balance: { increment: payout } },
           });
         }
-      }
-
-      if (bets.length > 0 && !anyWin) {
-        this.logger.warn(
-          `No bet team matched winner "${winnerTeam}" for match ${pandaMatchId} ` +
-            `(bet teams: ${[...new Set(bets.map((b) => b.team))].join(', ')}) — ` +
-            'possible team-name mismatch, everyone resolved as LOSE',
-        );
       }
 
       return { settled };
