@@ -1,4 +1,4 @@
-import { randomInt, createHash } from 'crypto';
+import { randomInt, createHmac } from 'crypto';
 import {
   ForbiddenException,
   Injectable,
@@ -11,8 +11,7 @@ import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ClientType } from './enums/client-type.enum';
 import { Role } from '../../generated/prisma/client';
-
-const OTP_TTL_MS = 10 * 60 * 1000;
+import { getOtpPepper, MAX_OTP_ATTEMPTS, OTP_TTL_MS } from './otp.constants';
 
 @Injectable()
 export class AuthService {
@@ -43,24 +42,22 @@ export class AuthService {
 
   async verifyOtp({ email, code, clientType }: VerifyOtpDto) {
     const normalizedEmail = email.trim().toLowerCase();
+    const codeHash = this.hashCode(code);
+    const now = new Date();
 
-    const otp = await this.prisma.emailOtp.findFirst({
-      where: { email: normalizedEmail },
-      orderBy: { createdAt: 'desc' },
+    const { count } = await this.prisma.emailOtp.deleteMany({
+      where: {
+        email: normalizedEmail,
+        codeHash,
+        expiresAt: { gt: now },
+        attempts: { lt: MAX_OTP_ATTEMPTS },
+      },
     });
 
-    if (!otp || otp.codeHash !== this.hashCode(code)) {
+    if (count === 0) {
+      await this.recordFailedOtpAttempt(normalizedEmail, now);
       throw new UnauthorizedException('Invalid or expired code');
     }
-
-    if (otp.expiresAt < new Date()) {
-      await this.prisma.emailOtp.delete({ where: { id: otp.id } });
-      throw new UnauthorizedException('Invalid or expired code');
-    }
-
-    await this.prisma.emailOtp.deleteMany({
-      where: { email: normalizedEmail },
-    });
 
     let isNewUser = false;
     let user = await this.prisma.user.findUnique({
@@ -118,6 +115,24 @@ export class AuthService {
     return { message: 'Logged out successfully' };
   }
 
+  private async recordFailedOtpAttempt(email: string, now: Date) {
+    const otp = await this.prisma.emailOtp.findFirst({
+      where: { email },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!otp) return;
+
+    if (otp.expiresAt < now || otp.attempts >= MAX_OTP_ATTEMPTS - 1) {
+      await this.prisma.emailOtp.delete({ where: { id: otp.id } });
+      return;
+    }
+
+    await this.prisma.emailOtp.update({
+      where: { id: otp.id },
+      data: { attempts: { increment: 1 } },
+    });
+  }
+
   private versionIncrementData(clientType: ClientType) {
     return clientType === ClientType.ADMIN
       ? { adminTokenVersion: { increment: 1 } }
@@ -138,7 +153,7 @@ export class AuthService {
   }
 
   private hashCode(code: string): string {
-    return createHash('sha256').update(code).digest('hex');
+    return createHmac('sha256', getOtpPepper()).update(code).digest('hex');
   }
 
   private generateToken(

@@ -25,6 +25,7 @@ model EmailOtp {
   id        Int      @id @default(autoincrement())
   email     String
   codeHash  String
+  attempts  Int      @default(0)
   expiresAt DateTime
   createdAt DateTime @default(now())
 
