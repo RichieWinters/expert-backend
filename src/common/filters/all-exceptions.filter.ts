@@ -49,6 +49,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
   } {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      if (status === Number(HttpStatus.TOO_MANY_REQUESTS)) {
+        return {
+          status,
+          message: 'Too many requests. Please try again later',
+        };
+      }
       const body = exception.getResponse();
       if (typeof body === 'string') {
         return { status, message: body };

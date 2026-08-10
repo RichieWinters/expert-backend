@@ -42,10 +42,10 @@ describe('AllExceptionsFilter', () => {
     );
   });
 
-  it('flattens HttpException object body and keeps extras (e.g. retryAfter)', () => {
+  it('maps 429 to a friendly rate-limit message', () => {
     filter.catch(
       new HttpException(
-        { message: 'Please wait', retryAfterSeconds: 12, statusCode: 429 },
+        'ThrottlerException: Too Many Requests',
         HttpStatus.TOO_MANY_REQUESTS,
       ),
       host(),
@@ -54,8 +54,25 @@ describe('AllExceptionsFilter', () => {
     expect(status).toHaveBeenCalledWith(HttpStatus.TOO_MANY_REQUESTS);
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Please wait',
-        retryAfterSeconds: 12,
+        message: 'Too many requests. Please try again later',
+      }),
+    );
+  });
+
+  it('flattens HttpException object body and keeps extras', () => {
+    filter.catch(
+      new HttpException(
+        { message: 'Invalid input', field: 'email', statusCode: 400 },
+        HttpStatus.BAD_REQUEST,
+      ),
+      host(),
+    );
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Invalid input',
+        field: 'email',
       }),
     );
     const body = json.mock.calls[0][0] as Record<string, unknown>;
