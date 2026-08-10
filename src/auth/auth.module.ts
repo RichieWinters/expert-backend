@@ -6,7 +6,7 @@ import { EmailModule } from '../email/email.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
-import { JWT_SECRET } from './auth.constants';
+import { env } from '../config/env';
 
 @Module({
   imports: [
@@ -14,7 +14,7 @@ import { JWT_SECRET } from './auth.constants';
     EmailModule,
     PassportModule,
     JwtModule.register({
-      secret: JWT_SECRET,
+      secret: env.JWT_SECRET,
       signOptions: { expiresIn: '7d' },
     }),
   ],

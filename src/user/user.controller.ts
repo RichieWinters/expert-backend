@@ -33,7 +33,7 @@ import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { FREE_COIN_AMOUNT, FREE_COIN_COOLDOWN_SECONDS } from './user.constants';
+import { env } from '../config/env';
 
 @ApiTags('users')
 @Controller('users')
@@ -78,7 +78,7 @@ export class UserController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: `Claim free coins (+${FREE_COIN_AMOUNT}, ${FREE_COIN_COOLDOWN_SECONDS}s cooldown)`,
+    summary: `Claim free coins (+${env.FREE_COIN_AMOUNT}, ${env.FREE_COIN_COOLDOWN_SECONDS}s cooldown)`,
   })
   @ApiResponse({
     status: 200,

@@ -119,59 +119,47 @@ export class BetService {
     const teamId = dto.team === match.teamA ? match.teamAId : match.teamBId;
 
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const stillBettable = await this.loadBettableMatch(
-            dto.pandaMatchId,
-          ).catch(() => null);
-          if (!stillBettable) {
-            throw new BadRequestException(
-              'Match is no longer open for betting',
-            );
-          }
-
-          let updatedUser: { id: number } | null = null;
-          try {
-            updatedUser = await tx.user.update({
-              where: { id: userId, balance: { gte: dto.amount } },
-              data: { balance: { decrement: dto.amount } },
-              select: { id: true },
-            });
-          } catch {
-            const user = await tx.user.findUnique({
-              where: { id: userId },
-              select: { id: true },
-            });
-            if (!user) throw new BadRequestException('User not found');
-            throw new BadRequestException('Insufficient balance');
-          }
-          if (!updatedUser) throw new InternalServerErrorException();
-
-          const bet = await tx.bet.create({
-            data: {
-              userId,
-              pandaMatchId: match.pandaMatchId,
-              amount: dto.amount,
-              team: dto.team,
-              teamId,
-              multiplier: match.multiplier,
-              idempotencyKey: dto.idempotencyKey,
-              teamA: match.teamA,
-              teamB: match.teamB,
-              teamAId: match.teamAId,
-              teamBId: match.teamBId,
-              teamAImage: match.teamAImage,
-              teamBImage: match.teamBImage,
-              videogameName: match.videogameName,
-              leagueName: match.leagueName,
-              scheduledAt: new Date(match.scheduledAt),
-            },
+      return await this.prisma.$transaction(async (tx) => {
+        let updatedUser: { id: number } | null = null;
+        try {
+          updatedUser = await tx.user.update({
+            where: { id: userId, balance: { gte: dto.amount } },
+            data: { balance: { decrement: dto.amount } },
+            select: { id: true },
           });
+        } catch {
+          const user = await tx.user.findUnique({
+            where: { id: userId },
+            select: { id: true },
+          });
+          if (!user) throw new BadRequestException('User not found');
+          throw new BadRequestException('Insufficient balance');
+        }
+        if (!updatedUser) throw new InternalServerErrorException();
 
-          return toBetHistoryItem(bet);
-        },
-        { timeout: 15_000 },
-      );
+        const bet = await tx.bet.create({
+          data: {
+            userId,
+            pandaMatchId: match.pandaMatchId,
+            amount: dto.amount,
+            team: dto.team,
+            teamId,
+            multiplier: match.multiplier,
+            idempotencyKey: dto.idempotencyKey,
+            teamA: match.teamA,
+            teamB: match.teamB,
+            teamAId: match.teamAId,
+            teamBId: match.teamBId,
+            teamAImage: match.teamAImage,
+            teamBImage: match.teamBImage,
+            videogameName: match.videogameName,
+            leagueName: match.leagueName,
+            scheduledAt: new Date(match.scheduledAt),
+          },
+        });
+
+        return toBetHistoryItem(bet);
+      });
     } catch (err) {
       if (
         dto.idempotencyKey &&

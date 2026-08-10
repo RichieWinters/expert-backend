@@ -1,21 +1,14 @@
 import { createHmac, createHash } from 'crypto';
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-  jest,
-} from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { ClientType } from './enums/client-type.enum';
+import { env } from '../config/env';
 
-describe('AuthService OTP (B3/B4)', () => {
-  const PEPPER = 'test-otp-pepper';
+describe('AuthService OTP', () => {
   const EMAIL = 'player@example.com';
   const CODE = '4829';
   const MAX_OTP_ATTEMPTS = 5;
@@ -50,7 +43,7 @@ describe('AuthService OTP (B3/B4)', () => {
   };
 
   function hmacHash(code: string): string {
-    return createHmac('sha256', PEPPER).update(code).digest('hex');
+    return createHmac('sha256', env.OTP_PEPPER).update(code).digest('hex');
   }
 
   function plainSha256(code: string): string {
@@ -70,8 +63,6 @@ describe('AuthService OTP (B3/B4)', () => {
   }
 
   beforeEach(() => {
-    process.env.OTP_PEPPER = PEPPER;
-
     emailOtpDeleteMany =
       jest.fn<(args: unknown) => Promise<{ count: number }>>();
     emailOtpCreate = jest.fn<(args: unknown) => Promise<unknown>>();
@@ -112,10 +103,6 @@ describe('AuthService OTP (B3/B4)', () => {
       { sign: jwtSign } as unknown as JwtService,
       { sendLoginCode } as unknown as EmailService,
     );
-  });
-
-  afterEach(() => {
-    delete process.env.OTP_PEPPER;
   });
 
   describe('requestOtp', () => {

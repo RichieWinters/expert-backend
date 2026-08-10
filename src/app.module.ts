@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module';
 import { MatchesModule } from './matches/matches.module';
 import { PandaScoreModule } from './panda-score/panda-score.module';
@@ -10,11 +11,15 @@ import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { BetModule } from './bet/bet.module';
 import { SettlementModule } from './settlement/settlement.module';
+import { envSchema } from './config/env';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ name: 'short', ttl: 60_000, limit: 5 }]),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (config) => envSchema.parse(config),
+    }),
+    ThrottlerModule.forRoot([{ name: 'short', ttl: 60_000, limit: 120 }]),
     PrismaModule,
     AuthModule,
     PandaScoreModule,
@@ -24,6 +29,12 @@ import { SettlementModule } from './settlement/settlement.module';
     SettlementModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

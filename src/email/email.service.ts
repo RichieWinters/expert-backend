@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
+import { env } from '../config/env';
 
 @Injectable()
 export class EmailService {
@@ -7,15 +8,14 @@ export class EmailService {
   private readonly resend?: Resend;
 
   constructor() {
-    const apiKey = process.env.RESEND_API_KEY;
-    if (apiKey) {
-      this.resend = new Resend(apiKey);
+    if (env.RESEND_API_KEY) {
+      this.resend = new Resend(env.RESEND_API_KEY);
     }
   }
 
   async sendLoginCode(email: string, code: string): Promise<void> {
     if (!this.resend) {
-      if (process.env.NODE_ENV !== 'production') {
+      if (env.NODE_ENV !== 'production') {
         this.logger.warn(`RESEND_API_KEY missing — OTP for ${email}: ${code}`);
         return;
       }
@@ -26,7 +26,7 @@ export class EmailService {
     }
 
     const from =
-      process.env.RESEND_FROM ?? 'Expert <no-reply@vadzim.edu.andarrr.co.uk>';
+      env.RESEND_FROM ?? 'Expert <no-reply@vadzim.edu.andarrr.co.uk>';
     const html = `
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"
         style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">

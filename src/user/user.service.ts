@@ -10,12 +10,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { Prisma } from '../../generated/prisma/client';
-import { FREE_COIN_AMOUNT, FREE_COIN_COOLDOWN_SECONDS } from './user.constants';
+import { env } from '../config/env';
 
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
+  cloud_name: env.CLOUDINARY_CLOUD_NAME,
+  api_key: env.CLOUDINARY_API_KEY,
+  api_secret: env.CLOUDINARY_API_SECRET,
 });
 
 const USER_SELECT = {
@@ -126,7 +126,7 @@ export class UserService {
 
   async replenish(userId: number) {
     const now = new Date();
-    const cooldownMs = FREE_COIN_COOLDOWN_SECONDS * 1000;
+    const cooldownMs = env.FREE_COIN_COOLDOWN_SECONDS * 1000;
     const cutoff = new Date(now.getTime() - cooldownMs);
 
     const { count } = await this.prisma.user.updateMany({
@@ -135,7 +135,7 @@ export class UserService {
         OR: [{ lastReplenishAt: null }, { lastReplenishAt: { lte: cutoff } }],
       },
       data: {
-        balance: { increment: FREE_COIN_AMOUNT },
+        balance: { increment: env.FREE_COIN_AMOUNT },
         lastReplenishAt: now,
       },
     });
@@ -169,8 +169,8 @@ export class UserService {
     const profile = await this.getMyProfile(userId);
     return {
       ...profile,
-      amountGranted: FREE_COIN_AMOUNT,
-      cooldownSeconds: FREE_COIN_COOLDOWN_SECONDS,
+      amountGranted: env.FREE_COIN_AMOUNT,
+      cooldownSeconds: env.FREE_COIN_COOLDOWN_SECONDS,
       nextReplenishAt: new Date(now.getTime() + cooldownMs).toISOString(),
     };
   }
@@ -212,7 +212,11 @@ export class UserService {
   async banUser(id: number) {
     const user = await this.prisma.user.update({
       where: { id },
-      data: { isBanned: true },
+      data: {
+        isBanned: true,
+        tokenVersion: { increment: 1 },
+        adminTokenVersion: { increment: 1 },
+      },
       select: USER_SELECT,
     });
     return withNumericBalance(user);
