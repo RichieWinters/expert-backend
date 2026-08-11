@@ -29,6 +29,7 @@ import {
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { OnboardingDto } from './dto/onboarding.dto';
+import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -109,6 +110,23 @@ export class UserController {
     @Body() onboardingDto: OnboardingDto,
   ) {
     return this.userService.completeOnboarding(req.user.id, onboardingDto.name);
+  }
+
+  @Patch('me/settings')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update theme and/or language preference',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Settings updated, returns updated profile',
+  })
+  async updateSettings(
+    @Request() req: { user: { id: number } },
+    @Body() updateSettingsDto: UpdateSettingsDto,
+  ) {
+    return this.userService.updateSettings(req.user.id, updateSettingsDto);
   }
 
   @Post('me/avatar')

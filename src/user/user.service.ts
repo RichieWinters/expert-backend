@@ -9,6 +9,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { Prisma } from '../../generated/prisma/client';
 import { env } from '../config/env';
 
@@ -27,6 +28,8 @@ const USER_SELECT = {
   isBanned: true,
   avatarUrl: true,
   onboardingCompleted: true,
+  theme: true,
+  language: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -179,6 +182,18 @@ export class UserService {
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: { name, onboardingCompleted: true },
+      select: USER_SELECT,
+    });
+    return withNumericBalance(user);
+  }
+
+  async updateSettings(userId: number, dto: UpdateSettingsDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.theme !== undefined && { theme: dto.theme }),
+        ...(dto.language !== undefined && { language: dto.language }),
+      },
       select: USER_SELECT,
     });
     return withNumericBalance(user);
