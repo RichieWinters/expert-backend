@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { ClientType } from './enums/client-type.enum';
+import { LanguagePreference } from '../../generated/prisma/client';
 import { env } from '../config/env';
 
 describe('AuthService OTP', () => {
@@ -27,7 +28,11 @@ describe('AuthService OTP', () => {
   let userCreate: jest.MockedFunction<(args: unknown) => Promise<unknown>>;
   let userUpdate: jest.MockedFunction<(args: unknown) => Promise<unknown>>;
   let sendLoginCode: jest.MockedFunction<
-    (email: string, code: string) => Promise<void>
+    (
+      email: string,
+      code: string,
+      language?: LanguagePreference,
+    ) => Promise<void>
   >;
   let jwtSign: jest.MockedFunction<(payload: unknown) => string>;
 
@@ -40,6 +45,7 @@ describe('AuthService OTP', () => {
     onboardingCompleted: true,
     tokenVersion: 0,
     adminTokenVersion: 0,
+    language: LanguagePreference.RU,
   };
 
   function hmacHash(code: string): string {
@@ -72,7 +78,14 @@ describe('AuthService OTP', () => {
     userFindUnique = jest.fn<(args: unknown) => Promise<unknown>>();
     userCreate = jest.fn<(args: unknown) => Promise<unknown>>();
     userUpdate = jest.fn<(args: unknown) => Promise<unknown>>();
-    sendLoginCode = jest.fn<(email: string, code: string) => Promise<void>>();
+    sendLoginCode =
+      jest.fn<
+        (
+          email: string,
+          code: string,
+          language?: LanguagePreference,
+        ) => Promise<void>
+      >();
     jwtSign = jest.fn<(payload: unknown) => string>();
 
     emailOtpDeleteMany.mockResolvedValue({ count: 0 });
@@ -128,6 +141,47 @@ describe('AuthService OTP', () => {
       const n = Number(sentCode);
       expect(n).toBeGreaterThanOrEqual(1000);
       expect(n).toBeLessThanOrEqual(9999);
+    });
+
+    it.each([
+      LanguagePreference.EN,
+      LanguagePreference.RU,
+      LanguagePreference.AR,
+    ])('sends the OTP email with request language %s', async (language) => {
+      await service.requestOtp({ email: EMAIL, language });
+
+      expect(sendLoginCode).toHaveBeenCalledWith(
+        EMAIL,
+        expect.stringMatching(/^\d{4}$/),
+        language,
+      );
+      expect(userFindUnique).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the account language when request language is omitted', async () => {
+      await service.requestOtp({ email: EMAIL });
+
+      expect(userFindUnique).toHaveBeenCalledWith({
+        where: { email: EMAIL },
+        select: { language: true },
+      });
+      expect(sendLoginCode).toHaveBeenCalledWith(
+        EMAIL,
+        expect.stringMatching(/^\d{4}$/),
+        LanguagePreference.RU,
+      );
+    });
+
+    it('defaults to EN when language is omitted and the user is unknown', async () => {
+      userFindUnique.mockResolvedValue(null);
+
+      await service.requestOtp({ email: EMAIL });
+
+      expect(sendLoginCode).toHaveBeenCalledWith(
+        EMAIL,
+        expect.stringMatching(/^\d{4}$/),
+        LanguagePreference.EN,
+      );
     });
   });
 

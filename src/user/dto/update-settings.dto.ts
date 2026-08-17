@@ -1,8 +1,8 @@
-import { IsIn, IsOptional } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional } from 'class-validator';
 import {
-  ThemePreference,
   LanguagePreference,
+  ThemePreference,
 } from '../../../generated/prisma/client';
 
 export class UpdateSettingsDto {

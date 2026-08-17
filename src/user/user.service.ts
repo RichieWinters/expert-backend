@@ -1,17 +1,17 @@
 import {
-  Injectable,
   BadRequestException,
   HttpException,
   HttpStatus,
+  Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { v2 as cloudinary } from 'cloudinary';
+import { Prisma } from '../../generated/prisma/client';
+import { env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users.query.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
-import { Prisma } from '../../generated/prisma/client';
-import { env } from '../config/env';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME,

@@ -10,7 +10,7 @@ import { EmailService } from '../email/email.service';
 import { RequestOtpDto } from './dto/request-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ClientType } from './enums/client-type.enum';
-import { Role } from '../../generated/prisma/client';
+import { LanguagePreference, Role } from '../../generated/prisma/client';
 import { getOtpPepper, MAX_OTP_ATTEMPTS, OTP_TTL_MS } from './otp.constants';
 
 @Injectable()
@@ -21,11 +21,12 @@ export class AuthService {
     private emailService: EmailService,
   ) {}
 
-  async requestOtp({ email }: RequestOtpDto) {
+  async requestOtp({ email, language }: RequestOtpDto) {
     const normalizedEmail = email.trim().toLowerCase();
     const code = this.generateCode();
     const codeHash = this.hashCode(code);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+    const locale = await this.resolveOtpLanguage(normalizedEmail, language);
 
     await this.prisma.emailOtp.deleteMany({
       where: { email: normalizedEmail },
@@ -35,7 +36,7 @@ export class AuthService {
       data: { email: normalizedEmail, codeHash, expiresAt },
     });
 
-    await this.emailService.sendLoginCode(normalizedEmail, code);
+    await this.emailService.sendLoginCode(normalizedEmail, code, locale);
 
     return { message: 'If this email is valid, a code has been sent.' };
   }
@@ -113,6 +114,22 @@ export class AuthService {
     });
 
     return { message: 'Logged out successfully' };
+  }
+
+  private async resolveOtpLanguage(
+    email: string,
+    requested?: LanguagePreference,
+  ): Promise<LanguagePreference> {
+    if (requested) {
+      return requested;
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { language: true },
+    });
+
+    return user?.language ?? LanguagePreference.EN;
   }
 
   private async recordFailedOtpAttempt(email: string, now: Date) {

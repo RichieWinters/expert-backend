@@ -1,40 +1,40 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
-  Post,
-  Body,
-  UseGuards,
-  Patch,
-  Param,
-  Request,
   HttpCode,
+  Param,
+  Patch,
+  Post,
   Query,
+  Request,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
   ApiParam,
   ApiQuery,
-  ApiConsumes,
-  ApiBody,
+  ApiResponse,
+  ApiTags,
 } from '@nestjs/swagger';
-import { UserService } from './user.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { OnboardingDto } from './dto/onboarding.dto';
-import { UpdateSettingsDto } from './dto/update-settings.dto';
-import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import type { Response } from 'express';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { env } from '../config/env';
+import { CreateUserDto } from './dto/create-user.dto';
+import { ListUsersQueryDto } from './dto/list-users.query.dto';
+import { OnboardingDto } from './dto/onboarding.dto';
+import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { UserService } from './user.service';
 
 @ApiTags('users')
 @Controller('users')
